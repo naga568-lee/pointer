@@ -1,0 +1,628 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>溫度計儀表板</title>
+<style>
+  /* ============ Streamlit 主題變數（原生配色） ============ */
+  :root{
+    --primary:#ff4b2b;
+    --primary-bg:#ff4b2b14;
+    --bg:#ffffff;
+    --secondary-bg:#f0f2f6;
+    --text:#31333f;
+    --text-soft:#8d8d94;
+    --border:#e6e6e6;
+    --border-strong:#e0e0e0;
+    --red:#ff4b2b;
+    --blue:#3d8bfd;
+    --orange:#ffa421;
+    --green:#00c781;
+    --purple:#8a5cf5;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.05);
+    --radius: 0.5rem;
+    --mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ============ 版面：側邊欄 + 主區 ============ */
+  .app{ display:flex; min-height:100vh; }
+
+  /* ---- 側邊欄 ---- */
+  .sidebar{
+    width: 336px;
+    flex: 0 0 336px;
+    background: var(--secondary-bg);
+    border-right:1px solid var(--border);
+    padding: 2.6rem 1.6rem 3rem;
+    position: sticky;
+    top:0;
+    align-self:flex-start;
+    max-height:100vh;
+    overflow-y:auto;
+  }
+  .sidebar h1{
+    font-size:1.25rem;
+    font-weight:600;
+    letter-spacing:-.01em;
+    margin:0 0 .3rem;
+    color:var(--text);
+  }
+  .sidebar .sub{
+    font-size:.85rem;
+    color:var(--text-soft);
+    margin:0 0 1.4rem;
+  }
+  .sb-label{
+    font-size:.78rem;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    color:#6b6b74;
+    margin:1.6rem 0 .5rem;
+  }
+
+  /* 側邊欄控制項 */
+  .field{ margin-bottom:1rem; }
+  .field label{
+    display:block;
+    font-size:.85rem;
+    color:#4b4b54;
+    margin-bottom:.35rem;
+    font-weight:500;
+  }
+  .field .val{
+    font-family: var(--mono);
+    font-size:.8rem;
+    color:var(--text-soft);
+  }
+  input[type=range]{
+    -webkit-appearance:none; appearance:none;
+    width:100%; height: 4px; border-radius:2px;
+    background: var(--border-strong);
+    outline:none; margin: 4px 0 0;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:16px; height:16px; border-radius:50%;
+    background:#fff; border:2px solid var(--primary);
+    box-shadow:0 1px 3px rgba(0,0,0,.2);
+    cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px; height:14px; border-radius:50%;
+    background:#fff; border:2px solid var(--primary);
+    cursor:pointer;
+  }
+  input[type=number], select, input[type=text]{
+    width:100%;
+    padding:.45rem .6rem;
+    border:1px solid var(--border-strong);
+    border-radius: var(--radius);
+    font-family: inherit;
+    font-size:.9rem;
+    color: var(--text);
+    background:#fff;
+    outline:none;
+  }
+  input[type=number]:focus, select:focus, input[type=text]:focus{
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-bg);
+  }
+  .seg{
+    display:flex; border:1px solid var(--border-strong);
+    border-radius:var(--radius); overflow:hidden; background:#fff;
+  }
+  .seg button{
+    flex:1; padding:.4rem .2rem; border:0; background:transparent;
+    font:inherit; font-size:.82rem; color:#4b4b54; cursor:pointer;
+  }
+  .seg button + button{ border-left:1px solid var(--border-strong); }
+  .seg button.on{ background:var(--primary); color:#fff; font-weight:600; }
+  .sidebar .divider{ height:1px; background:var(--border); margin:1.6rem 0; }
+
+  /* ---- 主區 ---- */
+  .main{ flex:1; min-width:0; padding: 2.4rem 2.6rem 4rem; }
+
+  .main-header{ margin-bottom:1.6rem; }
+  .main-header h2{
+    margin:0 0 .25rem; font-size:1.75rem; font-weight:600; letter-spacing:-.02em;
+  }
+  .main-header p{ margin:0; color:var(--text-soft); font-size:.95rem; }
+
+  /* ---- 儀表板卡片 ---- */
+  .card{
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 1.1rem 1.2rem;
+  }
+  .card-title{
+    font-size:.95rem; font-weight:600; margin:0 0 .2rem;
+    display:flex; align-items:center; gap:.5rem;
+  }
+  .card-sub{ font-size:.82rem; color:var(--text-soft); margin:0 0 1rem; }
+
+  .gauges{
+    display:grid;
+    grid-template-columns: repeat(2, minmax(280px, 1fr));
+    gap: 1.4rem;
+  }
+  @media (max-width: 900px){ .gauges{ grid-template-columns: 1fr; } }
+
+  /* ---- 指針溫度表 ---- */
+  .gauge-wrap{ position:relative; }
+  .gauge-wrap svg{ width:100%; height:auto; display:block; overflow:visible; }
+
+  .needle{
+    transition: transform 620ms cubic-bezier(.34,1.2,.4,1);
+    transform-box: view-box;
+    will-change: transform;
+  }
+
+  .gauge-readout{
+    position:absolute;
+    left:0; right:0;
+    bottom:.35rem;
+    text-align:center;
+  }
+  .gauge-readout .big{
+    font-family: var(--mono);
+    font-size: 2.4rem;
+    font-weight:600;
+    line-height:1;
+    letter-spacing:-.02em;
+  }
+  .gauge-readout .unit{
+    font-size:.9rem; color:var(--text-soft); margin-left:.15rem;
+  }
+  .gauge-readout .delta{
+    font-size:.78rem; margin-top:.3rem;
+    display:inline-flex; align-items:center; gap:.25rem;
+    padding:.1rem .45rem; border-radius:.35rem;
+    background:var(--secondary-bg);
+    color:#4b4b54;
+  }
+  .delta.up{ color:#c62828; background:#ff4b2b14; }
+  .delta.down{ color:#1565c0; background:#3d8bfd14; }
+
+  /* ---- metric 列（Streamlit st.metric 風格） ---- */
+  .metrics{
+    display:grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap:1.2rem;
+    margin-top:1.6rem;
+  }
+  @media (max-width: 900px){ .metrics{ grid-template-columns: repeat(2, 1fr); } }
+  .metric{
+    border:1px solid var(--border);
+    border-radius: var(--radius);
+    padding:.9rem 1rem;
+    background:#fff;
+    box-shadow: var(--shadow);
+  }
+  .metric .m-label{
+    font-size:.8rem; color:var(--text-soft); margin-bottom:.35rem;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .metric .m-value{
+    font-family: var(--mono);
+    font-size:1.6rem; font-weight:600; letter-spacing:-.02em;
+  }
+  .metric .m-delta{ font-size:.8rem; margin-top:.2rem; color:var(--text-soft); }
+  .m-delta.up{ color:#c62828; } .m-delta.down{ color:#1565c0; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ================= 側邊欄 ================= -->
+  <aside class="sidebar">
+    <h1>🌡️ 溫度儀表板</h1>
+    <p class="sub">雙指針溫度表 · Streamlit 風格</p>
+
+    <div class="sb-label">溫度計 A</div>
+    <div class="field">
+      <label>量測單位</label>
+      <div class="seg" id="unitSeg">
+        <button data-unit="c" class="on">°C</button>
+        <button data-unit="f">°F</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>目前溫度 <span class="val" id="aValLbl">28.0</span></label>
+      <input type="range" id="aTemp" min="-20" max="60" step="0.5" value="28">
+    </div>
+    <div class="field">
+      <label>量測上限 <span class="val" id="aMaxLbl">50</span></label>
+      <input type="range" id="aMax" min="30" max="120" step="1" value="50">
+    </div>
+    <div class="field">
+      <label>量測下限 <span class="val" id="aMinLbl">0</span></label>
+      <input type="range" id="aMin" min="-40" max="20" step="1" value="0">
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sb-label">溫度計 B</div>
+    <div class="field">
+      <label>目前溫度 <span class="val" id="bValLbl">25.0</span></label>
+      <input type="range" id="bTemp" min="-20" max="60" step="0.5" value="25">
+    </div>
+    <div class="field">
+      <label>量測上限 <span class="val" id="bMaxLbl">80</span></label>
+      <input type="range" id="bMax" min="30" max="120" step="1" value="80">
+    </div>
+    <div class="field">
+      <label>量測下限 <span class="val" id="bMinLbl">0</span></label>
+      <input type="range" id="bMin" min="-40" max="20" step="1" value="0">
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sb-label">選項</div>
+    <div class="field">
+      <label for="station">觀測站</label>
+      <select id="station">
+        <option>台北 · 中央氣象署</option>
+        <option>高雄 · 鳳山</option>
+        <option>花蓮 · 吉安</option>
+        <option>墾丁 · 南灣</option>
+        <option>玉山 ·  summit</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="date">日期</label>
+      <input type="text" id="date" value="2026-06-21">
+    </div>
+  </aside>
+
+  <!-- ================= 主區 ================= -->
+  <main class="main">
+
+    <div class="main-header">
+      <h2>溫度儀表板</h2>
+      <p>雙指針溫度表即時監測 · 資料來源：<span id="stationEcho">台北 · 中央氣象署</span> · <span id="dateEcho">2026-06-21</span></p>
+    </div>
+
+    <!-- 兩個並排的指針溫度表 -->
+    <div class="card">
+      <p class="card-title">晝夜溫度計</p>
+      <p class="card-sub">左：白天最高溫（刻度 0–50）　右：夜間溫度（刻度 0–80）</p>
+
+      <div class="gauges">
+
+        <!-- A -->
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 320 215" id="gaugeA"></svg>
+          <div class="gauge-readout">
+            <div><span class="big" id="aRead">28.0</span><span class="unit" id="aUnit">°C</span></div>
+            <div class="delta" id="aDelta">— </div>
+          </div>
+        </div>
+
+        <!-- B -->
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 320 215" id="gaugeB"></svg>
+          <div class="gauge-readout">
+            <div><span class="big" id="bRead">25.0</span><span class="unit" id="bUnit">°C</span></div>
+            <div class="delta" id="bDelta">— </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- metric 列 -->
+    <div class="metrics">
+      <div class="metric">
+        <div class="m-label">儀表 A 目前值</div>
+        <div class="m-value" id="mA">28.0 °C</div>
+        <div class="m-delta" id="mAd">—</div>
+      </div>
+      <div class="metric">
+        <div class="m-label">儀表 B 目前值</div>
+        <div class="m-value" id="mB">25.0 °C</div>
+        <div class="m-delta" id="mBd">—</div>
+      </div>
+      <div class="metric">
+        <div class="m-label">兩表平均</div>
+        <div class="m-value" id="mAvg">26.5 °C</div>
+        <div class="m-delta">A / B 平均</div>
+      </div>
+      <div class="metric">
+        <div class="m-label">最大溫差</div>
+        <div class="m-value" id="mGap">3.0 °C</div>
+        <div class="m-delta">B − A</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+/* ============================================================
+   Streamlit 風格的雙指針溫度表
+   ============================================================ */
+
+const S = {
+  unit: 'c',
+  a: { val: 28, min: 0,  max: 50 },
+  b: { val: 25, min: 0,  max: 80 }
+};
+
+// 基準換算（面板單位 → 顯示單位）
+const toDisp = (c, u) => u === 'f' ? c * 9 / 5 + 32 : c;
+const fromDisp = (d, u) => u === 'f' ? (d - 32) * 5 / 9 : d;
+
+const CX = 160, CY = 168, R = 112;   // 半圓刻度盤幾何
+
+// 產生刻度盤 SVG
+function buildGauge(svg, cfg, accent) {
+  const { min, max } = cfg;
+  const span = max - min;
+  const NS = 'http://www.w3.org/2000/svg';
+  svg.innerHTML = '';
+
+  const mk = (tag, attrs, text) => {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+
+  // 半圓底色分區（依實際溫度值上色，而非等分比例）
+  const ZONES = [
+    { upTo: 25, color: '#3d8bfd' },
+    { upTo: 50, color: '#ffa421' },
+    { upTo: Infinity, color: '#ff4b2b' }
+  ];
+
+  // 極座標：0 度在正右，逆時針為正
+  const pol = (deg, r) => {
+    const rad = deg * Math.PI / 180;
+    return [CX + r * Math.cos(rad), CY - r * Math.sin(rad)];
+  };
+
+  // 沿圓周的弧長色帶：以外徑 Ro、內徑 Ri 圍成的扇環
+  const arcBand = (a0, a1, Ri, Ro) => {
+    const [x0, y0] = pol(a0, Ro);
+    const [x1, y1] = pol(a1, Ro);
+    const [x2, y2] = pol(a1, Ri);
+    const [x3, y3] = pol(a0, Ri);
+    const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
+    const sweep = a1 > a0 ? 0 : 1;   // 角度遞減 → 反時針
+    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} ` +
+           `A ${Ro} ${Ro} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)} ` +
+           `L ${x2.toFixed(2)} ${y2.toFixed(2)} ` +
+           `A ${Ri} ${Ri} 0 ${large} ${1 - sweep} ${x3.toFixed(2)} ${y3.toFixed(2)} Z`;
+  };
+
+  // 把溫度值換算成該刻度盤上的角度（0 度在右 = 上限，180 度在左 = 下限）
+  const angOf = v => {
+    const r = (v - min) / span;
+    return 180 - Math.max(0, Math.min(1, r)) * 180;
+  };
+
+  // 背景底盤（整條圓周的淺灰弧帶）
+  svg.appendChild(mk('path', {
+    d: arcBand(0, 180, R - 5, R + 5), fill:'#e6e6e6', opacity:.55
+  }));
+
+  // 色帶：依溫度區間切成數段，沿圓周排列
+  const BAND_IN = R - 5, BAND_OUT = R + 5;
+  let lo = -Infinity;
+  ZONES.forEach(z => {
+    const hi = Math.min(z.upTo, max);
+    if (hi > min) {
+      const fromV = Math.max(lo, min);
+      const a1 = angOf(fromV);       // 起點（較大角度，左側）
+      const a0 = angOf(hi);          // 終點（較小角度，右側）
+      if (a1 - a0 > 0.05) {
+        svg.appendChild(mk('path', {
+          d: arcBand(a0, a1, BAND_IN, BAND_OUT),
+          fill: z.color, opacity: .92
+        }));
+      }
+    }
+    lo = z.upTo;
+    if (lo >= max) return;
+  });
+
+  // 刻度（依量程自動決定密度，避免標籤擁擠）
+  const step = span > 60 ? 20 : span > 30 ? 10 : 5;
+  const start = Math.ceil(min / step) * step;
+  for (let v = start; v <= max; v += step) {
+    const ratio = (v - min) / span;
+    const ang = 180 - ratio * 180;           // 度
+    const rad = ang * Math.PI / 180;
+    // 主刻度從色帶外緣往外延伸
+    const inner = R + 6, outer = R + 17;
+    const x1 = CX + inner * Math.cos(rad), y1 = CY - inner * Math.sin(rad);
+    const x2 = CX + outer * Math.cos(rad), y2 = CY - outer * Math.sin(rad);
+    svg.appendChild(mk('line', {
+      x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1),
+      stroke: '#4b4b54', 'stroke-width': 2, 'stroke-linecap':'round'
+    }));
+    // 標籤（排在色帶內側）
+    const lr = R - 24;
+    const lx = CX + lr * Math.cos(rad), ly = CY - lr * Math.sin(rad);
+    const t = mk('text', {
+      x: lx.toFixed(1), y: (ly + 5).toFixed(1),
+      'text-anchor':'middle', fill:'#4b4b54',
+      'font-size': 13, 'font-family':'"Source Code Pro",monospace'
+    }, String(v));
+    svg.appendChild(t);
+  }
+
+  // 次刻度（貼在色帶外緣）
+  const minor = span > 60 ? 4 : span > 30 ? 2 : 1;
+  const mStart = Math.ceil(min / minor) * minor;
+  for (let v = mStart; v <= max; v += minor) {
+    if (v % step === 0) continue;
+    const ratio = (v - min) / span;
+    const ang = 180 - ratio * 180;
+    const rad = ang * Math.PI / 180;
+    const inner = R + 6, outer = R + 12;
+    svg.appendChild(mk('line', {
+      x1:(CX + inner*Math.cos(rad)).toFixed(1), y1:(CY - inner*Math.sin(rad)).toFixed(1),
+      x2:(CX + outer*Math.cos(rad)).toFixed(1), y2:(CY - outer*Math.sin(rad)).toFixed(1),
+      stroke:'#b4b4bc', 'stroke-width':1
+    }));
+  }
+
+  // 指標：以中心黑點為原點的 <g>，內含一支由中心指向外緣刻度的細長指針
+  const needle = mk('g', {
+    class: 'needle',
+    style: `transform-origin:${CX}px ${CY}px;`
+  });
+
+  // 指針本體：預設朝正上方。尖端在 (CX, CY-tipR)，寬根部跨越中心點，
+  // 尾端略伸到中心下方形成配重。旋轉時整支以中心黑點為軸。
+  const tipR = R + 4;                 // 尖端略超出色帶
+  const tailR = 14;                  // 中心後方的配重尾端
+  const halfW = 3.4;                 // 指針半寬
+  // nk(r, dx)：半徑 r（向上為正）處、水平偏移 dx 的點
+  const nk = (r, dx) => `${(CX + dx).toFixed(2)} ${(CY - r).toFixed(2)}`;
+  const shape = mk('path', {
+    d: `M ${nk(tipR, 0)} L ${nk(0, -halfW)} L ${nk(-tailR, -2.4)} L ${nk(-tailR, 2.4)} L ${nk(0, halfW)} Z`,
+    fill: accent,
+    stroke: '#ffffff', 'stroke-width': 1.2, 'stroke-linejoin': 'round'
+  });
+  needle.appendChild(shape);
+  svg.appendChild(needle);
+
+  // 中心黑點（覆蓋在指針根部之上）
+  svg.appendChild(mk('circle', { cx:CX, cy:CY, r:9, fill:'#31333f' }));
+  svg.appendChild(mk('circle', { cx:CX, cy:CY, r:4.5, fill:'#31333f' }));
+
+  // 儲存指針元素
+  svg._needle = needle;
+  svg._accent = accent;
+  svg._cfg = cfg;
+}
+
+// 設定指標角度（ratio 0..1：0 = 最左，1 = 最右）
+function setNeedle(svg, ratio) {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  // 刻度盤以正右為 0°、逆時針為正：ratio 0 → 180°（正左），ratio 1 → 0°（正右）
+  // 指針預設朝正上方（數學角 90°），SVG rotate 順時針為正，
+  // 故 rotate 角 = 90° - 目標數學角
+  const target = 180 - clamped * 180;      // 目標數學角
+  const angle = 90 - target;               // = clamped * 180 - 90
+  svg._needle.style.transform = `rotate(${angle}deg)`;
+}
+
+// 依值計算比例
+function ratioOf(cfg, val) {
+  const span = cfg.max - cfg.min;
+  if (span === 0) return 0;
+  return (val - cfg.min) / span;
+}
+
+// 格式化
+function fmt(v) {
+  return (Math.round(v * 10) / 10).toFixed(1);
+}
+function fmtInt(v){ return String(Math.round(v)); }
+
+// ---- 重新繪製所有部分 ----
+function render() {
+  const u = S.unit;
+  const dA = toDisp(S.a.val, u);
+  const dB = toDisp(S.b.val, u);
+
+  // 面板刻度也要轉成顯示單位
+  const cfgA = { min: toDisp(S.a.min, u), max: toDisp(S.a.max, u) };
+  const cfgB = { min: toDisp(S.b.min, u), max: toDisp(S.b.max, u) };
+
+  // 重建刻度盤（範圍變動時需重畫）
+  buildGauge(document.getElementById('gaugeA'), cfgA, '#ff4b2b');
+  buildGauge(document.getElementById('gaugeB'), cfgB, '#3d8bfd');
+
+  setNeedle(document.getElementById('gaugeA'), ratioOf(cfgA, dA));
+  setNeedle(document.getElementById('gaugeB'), ratioOf(cfgB, dB));
+
+  // 讀值
+  const uSym = u === 'f' ? '°F' : '°C';
+  document.getElementById('aRead').textContent = fmt(dA);
+  document.getElementById('bRead').textContent = fmt(dB);
+  document.getElementById('aUnit').textContent = uSym;
+  document.getElementById('bUnit').textContent = uSym;
+
+  // Delta：相對刻度中點
+  const midA = (cfgA.min + cfgA.max) / 2, midB = (cfgB.min + cfgB.max) / 2;
+  const dltA = dA - midA, dltB = dB - midB;
+  setDelta('aDelta', dltA);
+  setDelta('bDelta', dltB);
+
+  // metric
+  document.getElementById('mA').textContent = `${fmt(dA)} ${uSym}`;
+  document.getElementById('mB').textContent = `${fmt(dB)} ${uSym}`;
+  document.getElementById('mAvg').textContent = `${fmt((dA + dB) / 2)} ${uSym}`;
+  document.getElementById('mGap').textContent = `${fmt(Math.abs(dA - dB))} ${uSym}`;
+  document.getElementById('mAd').textContent = `中點 ${fmt(midA)} ${uSym} · ${dltA >= 0 ? '+' : ''}${fmt(dltA)}`;
+  document.getElementById('mAd').className = 'm-delta ' + (dltA > 0 ? 'up' : dltA < 0 ? 'down' : '');
+  document.getElementById('mBd').textContent = `中點 ${fmt(midB)} ${uSym} · ${dltB >= 0 ? '+' : ''}${fmt(dltB)}`;
+  document.getElementById('mBd').className = 'm-delta ' + (dltB > 0 ? 'up' : dltB < 0 ? 'down' : '');
+
+  // 側邊欄標籤
+  document.getElementById('aValLbl').textContent = fmt(S.a.val);
+  document.getElementById('bValLbl').textContent = fmt(S.b.val);
+  document.getElementById('aMinLbl').textContent = fmtInt(S.a.min);
+  document.getElementById('aMaxLbl').textContent = fmtInt(S.a.max);
+  document.getElementById('bMinLbl').textContent = fmtInt(S.b.min);
+  document.getElementById('bMaxLbl').textContent = fmtInt(S.b.max);
+
+  document.getElementById('stationEcho').textContent = document.getElementById('station').value;
+  document.getElementById('dateEcho').textContent = document.getElementById('date').value;
+}
+
+function setDelta(id, v) {
+  const el = document.getElementById(id);
+  el.className = 'delta ' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : '');
+  el.textContent = (v > 0.05 ? '▲ 高於中點 ' : v < -0.05 ? '▼ 低於中點 ' : '＝ 位於中點 ') + fmt(Math.abs(v));
+}
+
+// ---- 事件綁定 ----
+function bindRange(id, key, field) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    S[key][field] = parseFloat(el.value);
+    render();
+  });
+}
+bindRange('aTemp','a','val'); bindRange('aMax','a','max'); bindRange('aMin','a','min');
+bindRange('bTemp','b','val'); bindRange('bMax','b','max'); bindRange('bMin','b','min');
+
+document.getElementById('unitSeg').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  document.querySelectorAll('#unitSeg button').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  S.unit = btn.dataset.unit;
+  render();
+});
+
+document.getElementById('station').addEventListener('change', render);
+document.getElementById('date').addEventListener('input', render);
+
+render();
+</script>
+
+</body>
+</html>
