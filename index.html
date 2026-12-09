@@ -276,16 +276,6 @@
 
     <div class="sb-label">選項</div>
     <div class="field">
-      <label for="station">觀測站</label>
-      <select id="station">
-        <option>台北 · 中央氣象署</option>
-        <option>高雄 · 鳳山</option>
-        <option>花蓮 · 吉安</option>
-        <option>墾丁 · 南灣</option>
-        <option>玉山 ·  summit</option>
-      </select>
-    </div>
-    <div class="field">
       <label for="date">日期</label>
       <input type="text" id="date" value="2026-06-21">
     </div>
@@ -296,13 +286,12 @@
 
     <div class="main-header">
       <h2>溫度儀表板</h2>
-      <p>雙指針溫度表即時監測 · 資料來源：<span id="stationEcho">台北 · 中央氣象署</span> · <span id="dateEcho">2026-06-21</span></p>
     </div>
 
     <!-- 兩個並排的指針溫度表 -->
     <div class="card">
-      <p class="card-title">晝夜溫度計</p>
-      <p class="card-sub">左：白天最高溫（刻度 0–50）　右：夜間溫度（刻度 0–80）</p>
+      <p class="card-title">溫度計</p>
+      <p class="card-sub">左：機器外部最高溫（刻度 0–50）　右：機器內部溫度（刻度 0–80）</p>
 
       <div class="gauges">
 
@@ -588,8 +577,6 @@ function render() {
   document.getElementById('bMinLbl').textContent = fmtInt(S.b.min);
   document.getElementById('bMaxLbl').textContent = fmtInt(S.b.max);
 
-  document.getElementById('stationEcho').textContent = document.getElementById('station').value;
-  document.getElementById('dateEcho').textContent = document.getElementById('date').value;
 }
 
 function setDelta(id, v) {
@@ -618,7 +605,6 @@ document.getElementById('unitSeg').addEventListener('click', e => {
   render();
 });
 
-document.getElementById('station').addEventListener('change', render);
 document.getElementById('date').addEventListener('input', render);
 
 render();
